@@ -1,6 +1,9 @@
 require("dotenv").config();
 const fs = require("fs");
 const path = require("path");
+const tesseract = require("node-tesseract-ocr");
+const fetch = require("node-fetch");
+
 const {
   Client,
   GatewayIntentBits,
@@ -300,25 +303,31 @@ const players = [player1, player2, ...otherPlayers];
       const embed = registrationEmbed(team);
       await interaction.reply({ embeds: [embed], content: "✅ Registration submitted!", ephemeral: true });
       // Ask user to upload screenshot after registration
+// --- OCR Screenshot Verification ---
 await interaction.followUp({
-  content: "📸 Please upload your follow screenshot here within 60 seconds for verification.",
-  ephemeral: true
+  content: "📸 Please upload your follow screenshot **in this channel** within 5 minutes for verification."
 });
 
 // Wait for image upload
 const filter = (msg) => msg.author.id === interaction.user.id && msg.attachments.size > 0;
+
 try {
-  const collected = await interaction.channel.awaitMessages({ filter, max: 1, time: 300000, errors: ["time"] });
+  const collected = await interaction.channel.awaitMessages({
+    filter,
+    max: 1,
+    time: 300000, // 5 minutes
+    errors: ["time"]
+  });
+
   const attachment = collected.first().attachments.first();
 
-  // OCR verification (using node-tesseract-ocr)
-  const tesseract = require("node-tesseract-ocr");
+  // Download image
   const response = await fetch(attachment.url);
   const arrayBuffer = await response.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);
-  const fs = require("fs");
   fs.writeFileSync("./temp_image.png", buffer);
 
+  // OCR processing
   const text = await tesseract.recognize("./temp_image.png", { lang: "eng" });
   fs.unlinkSync("./temp_image.png");
 
@@ -339,7 +348,7 @@ try {
       .setImage(cfg.BOT_BANNER);
 
     await interaction.user.send({ embeds: [approvalEmbed] });
-    await interaction.followUp({ content: "✅ Verified successfully! Check your DMs.", ephemeral: true });
+    await interaction.followUp({ content: "✅ Verified successfully! Check your DMs.", flags: 64 });
   } else {
     // ⚠️ Send to admin for manual review
     const verifyChannel = client.channels.cache.get(cfg.VERIFICATION_CHANNEL_ID);
@@ -350,12 +359,16 @@ try {
       .setImage(attachment.url);
 
     await verifyChannel.send({ embeds: [reviewEmbed] });
-    await interaction.followUp({ content: "⚠️ Couldn’t verify automatically. Sent for manual review.", ephemeral: true });
+    await interaction.followUp({ content: "⚠️ Couldn’t verify automatically. Sent for manual review.", flags: 64 });
   }
 } catch (e) {
   console.log("No image uploaded or OCR failed:", e);
-  await interaction.followUp({ content: "⏰ You didn’t upload any image. Please try again using `/verify` later.", ephemeral: true });
+  await interaction.followUp({
+    content: "⏰ You didn’t upload any image. Please try again using `/verify` later.",
+    flags: 64
+  });
 }
+
 
 
       try {
