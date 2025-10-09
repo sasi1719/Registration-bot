@@ -308,7 +308,7 @@ await interaction.followUp({
 // Wait for image upload
 const filter = (msg) => msg.author.id === interaction.user.id && msg.attachments.size > 0;
 try {
-  const collected = await interaction.channel.awaitMessages({ filter, max: 1, time: 60000, errors: ["time"] });
+  const collected = await interaction.channel.awaitMessages({ filter, max: 1, time: 300000, errors: ["time"] });
   const attachment = collected.first().attachments.first();
 
   // OCR verification (using node-tesseract-ocr)
