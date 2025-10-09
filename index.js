@@ -90,46 +90,87 @@ client.on("interactionCreate", async interaction => {
       }
 
       // /list command
-      if (commandName === "list") {
-        if (!isAdmin(interaction.member))
-          return interaction.reply({ content: "You’re not an admin.", ephemeral: true });
+if (commandName === "list") {
+  if (!isAdmin(interaction.member))
+    return interaction.reply({ content: "You’re not an admin.", ephemeral: true });
 
-        if (allData.length === 0)
-          return interaction.reply({ content: "No squads registered yet.", ephemeral: true });
+  const allData = readData();
+  if (allData.length === 0)
+    return interaction.reply({ content: "No squads registered yet.", ephemeral: true });
 
-        let page = 0;
-        const perPage = 5;
-        const pages = Math.ceil(allData.length / perPage);
+  let page = 0;
+  const perPage = 1; // Show one team per page for clearer approval UI
+  const pages = Math.ceil(allData.length / perPage);
 
-        const getEmbed = () => {
-          const embed = new EmbedBuilder()
-            .setTitle("📋 Registered Squads")
-            .setColor("#F59E0B")
-            .setFooter({ text: `Page ${page + 1} / ${pages}` });
+  const getEmbed = () => {
+    const embed = new EmbedBuilder()
+      .setTitle("📋 Registered Squads")
+      .setColor("#F59E0B")
+      .setFooter({ text: `Page ${page + 1} / ${pages}` });
 
-          const slice = allData.slice(page * perPage, (page + 1) * perPage);
-          slice.forEach(t =>
-            embed.addFields({
-              name: `#${t.id} — ${t.squadName} [${t.mode}]`,
-              value: `Leader: ${t.leader} • Status: ${t.status}`
-            })
-          );
-          return embed;
-        };
+    const team = allData[page];
+    embed.setDescription(
+      [
+        `🏷️ **Team ID:** ${team.id}`,
+        `🎯 **Squad Name:** ${team.squadName}`,
+        `🗺️ **Mode:** ${team.mode}`,
+        `👑 **Leader:** ${team.leader}`,
+        `🎮 **Players:** ${team.players.join(", ") || "—"}`,
+        `👤 **Registered by:** <@${team.discordId}> (${team.discordTag})`,
+        `🧾 **Status:** ${team.status}`
+      ].join("\n")
+    );
 
-        const prev = new ButtonBuilder().setCustomId("prev_page").setLabel("◀").setStyle(ButtonStyle.Primary);
-        const next = new ButtonBuilder().setCustomId("next_page").setLabel("▶").setStyle(ButtonStyle.Primary);
-        const row = new ActionRowBuilder().addComponents(prev, next);
+    return embed;
+  };
 
-        const msg = await interaction.reply({ embeds: [getEmbed()], components: [row], ephemeral: true });
-        const collector = msg.createMessageComponentCollector({ time: 60000 });
+  // Navigation and Action Buttons
+  const makeRow = () => {
+    const prev = new ButtonBuilder().setCustomId("prev_page").setLabel("◀").setStyle(ButtonStyle.Primary).setDisabled(page === 0);
+    const approve = new ButtonBuilder().setCustomId("approve_team").setLabel("✅ Approve").setStyle(ButtonStyle.Success);
+    const reject = new ButtonBuilder().setCustomId("reject_team").setLabel("❌ Reject").setStyle(ButtonStyle.Danger);
+    const next = new ButtonBuilder().setCustomId("next_page").setLabel("▶").setStyle(ButtonStyle.Primary).setDisabled(page >= pages - 1);
+    return new ActionRowBuilder().addComponents(prev, approve, reject, next);
+  };
 
-        collector.on("collect", async i => {
-          if (i.customId === "next_page" && page < pages - 1) page++;
-          else if (i.customId === "prev_page" && page > 0) page--;
-          await i.update({ embeds: [getEmbed()], components: [row] });
-        });
+  const msg = await interaction.reply({ embeds: [getEmbed()], components: [makeRow()], ephemeral: true });
+  const collector = msg.createMessageComponentCollector({ time: 120000 });
+
+  collector.on("collect", async i => {
+    if (i.customId === "next_page" && page < pages - 1) page++;
+    else if (i.customId === "prev_page" && page > 0) page--;
+    else if (i.customId === "approve_team" || i.customId === "reject_team") {
+      const team = allData[page];
+      team.status = i.customId === "approve_team" ? "approved" : "rejected";
+      writeData(allData);
+
+      // Notify admin UI
+      await i.reply({ content: `Team **${team.squadName}** has been ${team.status.toUpperCase()} ✅`, ephemeral: true });
+
+      // Notify user via DM
+      try {
+        const user = await client.users.fetch(team.discordId);
+        const embed = new EmbedBuilder()
+          .setColor(team.status === "approved" ? "#22C55E" : "#EF4444")
+          .setTitle(team.status === "approved" ? "🎉 Team Approved!" : "❌ Team Rejected")
+          .setDescription(
+            team.status === "approved"
+              ? `Congratulations **${team.squadName}**! Your team has been **approved** for the ${team.mode} tournament!`
+              : `Unfortunately, **${team.squadName}** was **not approved** for the tournament.\nPlease contact an admin for details.`
+          )
+          .setFooter({ text: "Chintu FF Tournament" })
+          .setTimestamp()
+          .setImage(cfg.BOT_BANNER);
+        await user.send({ embeds: [embed] });
+      } catch (err) {
+        console.error("Failed to DM user:", err);
       }
+    }
+
+    await i.update({ embeds: [getEmbed()], components: [makeRow()] });
+  });
+}
+
 
       // /approve & /reject
       if (["approve", "reject"].includes(commandName)) {
