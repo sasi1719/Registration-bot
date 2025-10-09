@@ -1,4 +1,6 @@
 {
   "BOT_BANNER": "https://cdn.discordapp.com/attachments/1268150751889330196/1424663394375569448/channels4_profile.jpg?ex=68e4c4ae&is=68e3732e&hm=fb834859834ee8c75d8df5d7b982dfb68a216dab40b00f3f902957bbc66b753f&",
-  "ADMIN_ROLE_IDS": []
+  "ADMIN_ROLE_IDS": [] ,
+   "VERIFICATION_CHANNEL_ID": "1268126393003409441"
+
 }

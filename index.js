@@ -299,6 +299,64 @@ const players = [player1, player2, ...otherPlayers];
 
       const embed = registrationEmbed(team);
       await interaction.reply({ embeds: [embed], content: "✅ Registration submitted!", ephemeral: true });
+      // Ask user to upload screenshot after registration
+await interaction.followUp({
+  content: "📸 Please upload your follow screenshot here within 60 seconds for verification.",
+  ephemeral: true
+});
+
+// Wait for image upload
+const filter = (msg) => msg.author.id === interaction.user.id && msg.attachments.size > 0;
+try {
+  const collected = await interaction.channel.awaitMessages({ filter, max: 1, time: 60000, errors: ["time"] });
+  const attachment = collected.first().attachments.first();
+
+  // OCR verification (using node-tesseract-ocr)
+  const tesseract = require("node-tesseract-ocr");
+  const response = await fetch(attachment.url);
+  const arrayBuffer = await response.arrayBuffer();
+  const buffer = Buffer.from(arrayBuffer);
+  const fs = require("fs");
+  fs.writeFileSync("./temp_image.png", buffer);
+
+  const text = await tesseract.recognize("./temp_image.png", { lang: "eng" });
+  fs.unlinkSync("./temp_image.png");
+
+  const keywords = ["following", "subscribed", "subscriber", "follower", "joined"];
+  const matched = keywords.some(k => text.toLowerCase().includes(k));
+
+  if (matched) {
+    // ✅ Auto approval
+    const data = readData();
+    const team = data.find(t => t.discordId === interaction.user.id);
+    team.status = "approved";
+    writeData(data);
+
+    const approvalEmbed = new EmbedBuilder()
+      .setTitle("🎉 Verified and Approved")
+      .setColor("#22C55E")
+      .setDescription(`Your screenshot has been verified automatically!\n\nWelcome **${team.squadName}** to the tournament.`)
+      .setImage(cfg.BOT_BANNER);
+
+    await interaction.user.send({ embeds: [approvalEmbed] });
+    await interaction.followUp({ content: "✅ Verified successfully! Check your DMs.", ephemeral: true });
+  } else {
+    // ⚠️ Send to admin for manual review
+    const verifyChannel = client.channels.cache.get(cfg.VERIFICATION_CHANNEL_ID);
+    const reviewEmbed = new EmbedBuilder()
+      .setTitle("🧐 Manual Verification Needed")
+      .setColor("#FACC15")
+      .setDescription(`**User:** <@${interaction.user.id}>\n**Squad:** ${squadName}`)
+      .setImage(attachment.url);
+
+    await verifyChannel.send({ embeds: [reviewEmbed] });
+    await interaction.followUp({ content: "⚠️ Couldn’t verify automatically. Sent for manual review.", ephemeral: true });
+  }
+} catch (e) {
+  console.log("No image uploaded or OCR failed:", e);
+  await interaction.followUp({ content: "⏰ You didn’t upload any image. Please try again using `/verify` later.", ephemeral: true });
+}
+
 
       try {
         await interaction.user.send({ content: "✅ Your registration has been received!", embeds: [embed] });
