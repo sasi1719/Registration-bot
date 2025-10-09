@@ -171,6 +171,53 @@ if (commandName === "list") {
   });
 }
 
+// /listall command
+if (commandName === "listall") {
+  if (!isAdmin(interaction.member))
+    return interaction.reply({ content: "You’re not an admin.", ephemeral: true });
+
+  const allData = readData();
+
+  if (allData.length === 0)
+    return interaction.reply({ content: "No squads registered yet.", ephemeral: true });
+
+  // Discord embed supports up to 6000 characters, so we’ll chunk if needed
+  const embeds = [];
+  let currentEmbed = new EmbedBuilder()
+    .setTitle("📋 All Registered Squads — Free Fire Tournament")
+    .setColor("#F59E0B")
+    .setTimestamp();
+
+  let currentLength = 0;
+
+  for (const team of allData) {
+    const fieldValue = [
+      `🏷️ **ID:** ${team.id}`,
+      `🎯 **Squad:** ${team.squadName}`,
+      `🗺️ **Mode:** ${team.mode}`,
+      `👑 **Leader:** ${team.leader}`,
+      `🎮 **Players:** ${team.players.join(", ") || "—"}`,
+      `👤 **Registered by:** <@${team.discordId}> (${team.discordTag})`,
+      `🧾 **Status:** ${team.status}`,
+      `🕒 **Time:** ${team.time}`
+    ].join("\n");
+
+    // Each embed can have max 25 fields or ~5000 chars
+    if (currentEmbed.data.fields?.length >= 25 || currentLength + fieldValue.length > 5000) {
+      embeds.push(currentEmbed);
+      currentEmbed = new EmbedBuilder().setColor("#F59E0B").setTimestamp();
+      currentLength = 0;
+    }
+
+    currentEmbed.addFields({ name: `#${team.id} — ${team.squadName}`, value: fieldValue });
+    currentLength += fieldValue.length;
+  }
+
+  embeds.push(currentEmbed);
+
+  await interaction.reply({ embeds, ephemeral: true });
+}
+
 
       // /approve & /reject
       if (["approve", "reject"].includes(commandName)) {
