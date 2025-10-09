@@ -1,8 +1,6 @@
 require("dotenv").config();
 const fs = require("fs");
 const path = require("path");
-const instagram = require("instagram-scraping"); // npm install instagram-scraping
-
 const {
   Client,
   GatewayIntentBits,
@@ -261,37 +259,7 @@ client.on("interactionCreate", async interaction => {
       .setStyle(TextInputStyle.Short)
       .setRequired(false)
   )
-  new ActionRowBuilder().addComponents(
-    new TextInputBuilder()
-      .setCustomId("ig1")
-      .setLabel("Instagram User 1")
-      .setStyle(TextInputStyle.Short)
-      .setRequired(true)
-  ),
-  new ActionRowBuilder().addComponents(
-    new TextInputBuilder()
-      .setCustomId("ig2")
-      .setLabel("Instagram User 2")
-      .setStyle(TextInputStyle.Short)
-      .setRequired(true)
-  ),
-  new ActionRowBuilder().addComponents(
-    new TextInputBuilder()
-      .setCustomId("ig3")
-      .setLabel("Instagram User 3")
-      .setStyle(TextInputStyle.Short)
-      .setRequired(true)
-  ),
-  new ActionRowBuilder().addComponents(
-    new TextInputBuilder()
-      .setCustomId("ig4")
-      .setLabel("Instagram User 4")
-      .setStyle(TextInputStyle.Short)
-      .setRequired(true)
-  )
 );
-);
-
 
 
       await interaction.showModal(modal);
@@ -304,88 +272,27 @@ client.on("interactionCreate", async interaction => {
       const leader = interaction.fields.getTextInputValue("leader");
       const player1 = interaction.fields.getTextInputValue("player1");
       const player2 = interaction.fields.getTextInputValue("player2");
-      // Get Instagram usernames from 4 fields (create these fields in the modal)
-const ig1 = interaction.fields.getTextInputValue("ig1");
-const ig2 = interaction.fields.getTextInputValue("ig2");
-const ig3 = interaction.fields.getTextInputValue("ig3");
-const ig4 = interaction.fields.getTextInputValue("ig4");
-const instagramUsers = [ig1, ig2, ig3, ig4];
-
-const otherPlayers = interaction.fields
+      const otherPlayers = interaction.fields
   .getTextInputValue("other_players")
   ?.split(",")
   .map(p => p.trim()) || [];
 const players = [player1, player2, ...otherPlayers];
 
-const team = {
-  id,
-  squadName,
-  leader,
-  players,
-  instagramUsers,
-  mode,
-  discordId: interaction.user.id,
-  discordTag: interaction.user.tag,
-  status: "pending",
-  time: new Date().toLocaleString()
-};
 
-// Save first
-data.push(team);
-writeData(data);
+      const data = readData();
+      const id = data.length ? data[data.length - 1].id + 1 : 1;
 
-const embed = registrationEmbed(team);
-await interaction.reply({ embeds: [embed], content: "✅ Registration submitted!", ephemeral: true });
-
-try {
-  await interaction.user.send({ content: "✅ Your registration has been received!", embeds: [embed] });
-} catch { }
-
-// --- Verification against mugiwara_.esp ---
-const targetProfile = "mugiwara_.esp";
-let allFollowing = true;
-
-for (const username of instagramUsers) {
-  try {
-    const userData = await instagram.scrapeUserPage(username);
-    const followers = userData.followedBy || []; // fallback if available
-    if (!followers.includes(targetProfile)) {
-      allFollowing = false;
-      break;
-    }
-  } catch (err) {
-    console.error(`Instagram check failed for ${username}:`, err);
-    allFollowing = false;
-    break;
-  }
-}
-
-// Approve if all following
-if (allFollowing) {
-  team.status = "approved";
-  writeData(data);
-
-  const approvalEmbed = new EmbedBuilder()
-    .setTitle("🎉 Verified and Approved")
-    .setColor("#22C55E")
-    .setDescription(`All Instagram accounts are following **${targetProfile}**! Registration approved ✅`)
-    .setImage(cfg.BOT_BANNER);
-
-  await interaction.user.send({ embeds: [approvalEmbed] });
-} else {
-  // Manual review
-  const verifyChannel = client.channels.cache.get(cfg.VERIFICATION_CHANNEL_ID);
-  const reviewEmbed = new EmbedBuilder()
-    .setTitle("🧐 Manual Verification Needed")
-    .setColor("#FACC15")
-    .setDescription(
-      `**User:** <@${interaction.user.id}>\n**Squad:** ${squadName}\n**Instagram accounts:** ${instagramUsers.join(", ")}`
-    );
-
-  await verifyChannel.send({ embeds: [reviewEmbed] });
-  await interaction.followUp({ content: "⚠️ Couldn’t verify automatically. Sent for manual review.", ephemeral: true });
-}
-
+      const team = {
+        id,
+        squadName,
+        leader,
+        players,
+        mode,
+        discordId: interaction.user.id,
+        discordTag: interaction.user.tag,
+        status: "pending",
+        time: new Date().toLocaleString()
+      };
 
       data.push(team);
       writeData(data);
