@@ -4,6 +4,7 @@ const { REST, Routes, SlashCommandBuilder } = require("discord.js");
 const commands = [
   new SlashCommandBuilder().setName("register").setDescription("Register your squad for the tournament."),
   new SlashCommandBuilder().setName("list").setDescription("List all registered squads (admin only)."),
+  new SlashCommandBuilder().setName("listall").setDescription("List all registered squads (admin only)."),
   new SlashCommandBuilder().setName("approve").setDescription("Approve a squad").addIntegerOption(o => o.setName("id").setDescription("Squad ID").setRequired(true)),
   new SlashCommandBuilder().setName("reject").setDescription("Reject a squad").addIntegerOption(o => o.setName("id").setDescription("Squad ID").setRequired(true)),
   new SlashCommandBuilder().setName("broadcast").setDescription("Send a DM to all registered users").addStringOption(o => o.setName("message").setDescription("Message content").setRequired(true)),
